@@ -82,7 +82,30 @@ jobs:
     - name: Install cargo audit
       run: cargo install cargo-audit
     - name: Run audit command
+      if: github.event_name != 'pull_request'
       run: cargo audit ${{ env.CARGO_AUDIT_BASE_FLAGS }} ${{ env.CARGO_AUDIT_IGNORE_FLAGS }}
+    # On pull requests, fail only on findings that the PR adds to Cargo.lock.
+    # Findings already on the base branch are reported by the daily audit (audit.yml).
+    - name: Run audit command for findings added by the pull request
+      if: github.event_name == 'pull_request'
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        git fetch --quiet --depth=1 origin "$BASE_SHA"
+        git show "$BASE_SHA:Cargo.lock" > "$RUNNER_TEMP/base.lock"
+        .github/scripts/audit-added-findings.sh "$RUNNER_TEMP/base.lock" Cargo.lock
+  license-check:
+    name: License check
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    - name: Install rust toolchain
+      run: rustup set profile minimal
+    - name: Install cargo deny
+      run: cargo install --locked cargo-deny@0.22.2
+    - name: Check licenses
+      run: cargo deny --locked check licenses
   credentials-scan:
     name: Credentials scan
     runs-on: ubuntu-latest
