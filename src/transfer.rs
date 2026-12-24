@@ -332,13 +332,11 @@ pub async fn import(
                 .await?;
         }
         Some("csv") => {
-            let lines: Vec<&str> = input_string
-                .split('\n')
-                .collect::<Vec<&str>>() // split by "\n" and get lines
-                .into_iter()
-                .filter(|&x| !x.is_empty())
-                .collect::<Vec<&str>>(); // remove blank line (e.g. last line)
-            let headers: Vec<&str> = lines[0].split(',').collect::<Vec<&str>>();
+            let lines = csv_lines(&input_string);
+            let Some(header) = lines.first() else {
+                return Ok(());
+            };
+            let headers: Vec<&str> = header.split(',').collect();
             let mut matrix: Vec<Vec<&str>> = vec![];
             // Iterate over lines (from index = 1, as index = 0 is the header line)
             let mut progress_status = ProgressState::new(MAX_NUMBER_OF_OBSERVES);
@@ -576,6 +574,10 @@ async fn write_array_of_jsons_with_chunked_25(
     Ok(())
 }
 
+fn csv_lines(input: &str) -> Vec<&str> {
+    input.lines().filter(|line| !line.is_empty()).collect()
+}
+
 /// This function takes "matrix" with "headers", builds a parameter for BatchWriteItem, then write it untill they've been processed all.
 /// The "matrix" is a data built from CSV file and each "cell/column" is an attribute of a item.
 ///
@@ -601,6 +603,19 @@ mod tests {
     use super::*;
     use std::ops::Add;
     use std::time::Duration;
+
+    #[test]
+    fn csv_import_handles_lf_and_crlf() {
+        assert!(csv_lines("\r\n\r\n").is_empty());
+        for eol in ["\n", "\r\n"] {
+            let input = format!("id,score{eol}{eol}\"demo\",42{eol}");
+            assert_eq!(csv_lines(&input), ["id,score", "\"demo\",42"]);
+        }
+        assert_eq!(
+            csv_lines("id,score \r\n\"demo\",42"),
+            ["id,score ", "\"demo\",42"]
+        );
+    }
 
     #[test]
     fn csv_pages_are_separated_without_blank_rows() {
