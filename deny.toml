@@ -1,0 +1,24 @@
+# Configuration for `cargo deny check licenses` (CI job "License check").
+# https://embarkstudios.github.io/cargo-deny/checks/licenses/cfg.html
+
+[graph]
+# Dev-dependencies are not part of the distributed dy binary.
+exclude-dev = true
+
+[licenses]
+# Require a close match when a crate lacks SPDX metadata and cargo-deny must identify its
+# license from license-file text.
+confidence-threshold = 0.93
+# License terms needed by the crates in the dy binary. A dependency update that brings in another
+# license fails the check until the license is reviewed and added here.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+]
